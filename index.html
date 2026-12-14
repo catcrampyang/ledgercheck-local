@@ -10,6 +10,10 @@
   <script src="splits.js" defer></script>
   <script src="review.js" defer></script>
   <script src="review-report.js" defer></script>
+  <script src="profiles.js" defer></script>
+  <script src="controls.js" defer></script>
+  <script src="closeout.js" defer></script>
+  <script src="result-filter.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body><main>
@@ -37,9 +41,14 @@
     <label><input id="split" type="checkbox" checked> 查找拆分与合并</label>
     <button id="run" class="primary" disabled>开始对账</button><button id="clear">清除全部</button>
   </div>
+  <div id="profiles" class="tool-panel"></div>
   <p id="notice" role="status"></p>
 </section>
 <div id="results" hidden>
+  <nav class="result-nav" aria-label="结果导航">
+    <a href="#controlPanel">导入检查</a><a href="#reviewTitle">人工复核</a><a href="#closeoutPanel">账龄与交接</a><a href="#base">原始结果</a>
+  </nav>
+  <section id="controlPanel" aria-labelledby="controlTitle"><h2 id="controlTitle">导入检查与金额控制</h2><div id="controlHost"></div></section>
   <section aria-labelledby="reviewTitle">
     <div class="bar"><h2 id="reviewTitle"><small>02</small> 复核工作台</h2><a href="#base">查看原始对账结果 ↓</a></div>
     <p id="splitInfo"></p>
@@ -58,11 +67,19 @@
     <div id="reviewList"></div>
     <div class="bar pager" id="reviewPager" hidden><button id="reviewPrev">上一页建议</button><span id="reviewPage"></span><button id="reviewNext">下一页建议</button></div>
   </section>
+  <section id="closeoutPanel" aria-labelledby="closeoutTitle"><h2 id="closeoutTitle">差异账龄与交接</h2><div id="closeoutHost"></div></section>
   <section id="base" aria-labelledby="baseTitle">
     <div class="bar"><h2 id="baseTitle"><small>03</small> 原始对账结果</h2><button id="download">导出原始结果 CSV</button></div>
     <div id="summary" class="summary"></div>
     <p class="help">「编号匹配」只表示符合规则。「待确认」仅有金额和日期证据。此表和原始 CSV 报告均不随复核选择变化。</p>
     <div class="bar options"><label>筛选 <select id="filter"><option value="">全部</option></select></label><label>查找编号或备注 <input id="query" type="search" placeholder="例如 B-101"></label></div>
+    <div class="bar options">
+      <label>起始日期 <input id="resultFrom" type="date" min="1900-01-01" max="9999-12-31"></label>
+      <label>截止日期 <input id="resultTo" type="date" min="1900-01-01" max="9999-12-31"></label>
+      <button id="downloadFiltered" disabled>导出当前筛选 CSV</button>
+    </div>
+    <p class="help">日期、编号和备注条件需同时在同一来源行满足。设置日期后隐藏无效行；导出包含符合当前筛选的所有页。</p>
+    <p id="filterError" role="status" class="help"></p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="对账明细，可横向滚动"><table>
       <thead><tr><th scope="col">状态</th><th scope="col">左表 · 行 / 日期 / 金额 / 编号 / 备注</th><th scope="col">右表 · 行 / 日期 / 金额 / 编号 / 备注</th><th scope="col">理由</th></tr></thead>
       <tbody id="detail"></tbody>
@@ -70,5 +87,5 @@
     <div class="bar pager"><button id="prev">上一页</button><span id="page" aria-live="polite"></span><button id="next">下一页</button></div>
   </section>
 </div>
-<footer>账合 v0.2.0 · 人工复核工具，不写回原始账簿。</footer>
+<footer>账合 v0.3.0 · 人工复核工具，不写回原始账簿。</footer>
 </main></body></html>

@@ -9,9 +9,31 @@
 1. 下载或解压整个仓库，双击 `index.html`（现代 Chrome、Edge 等）。
 2. 点「载入演示数据」，先看一笔编号匹配、一笔金额不符、一个同额多候选组和一个重复编号组。
 3. 导入左右两份 CSV，核对日期、净金额、编号及备注的列映射；设置允许的日期差后，点「开始对账」。
-4. 在页面按状态筛选或搜索编号。「导出全部结果 CSV」生成复核清单，保留两边原行号和匹配理由。
+4. 先检查导入覆盖范围与金额控制，再核对有差异的原始结果和候选建议。月末可按基准日看未清账龄，导出交接清单。
 
 源文件与结果留在本机。页面不使用网络请求、不保存历史；请把导出的报告像原始对账材料一样妥善保管。仓库中的 `samples/` 都是合成演示数据。
+
+## v0.3：从导入到月结交接
+
+| 能力 | 用在什么时候 |
+| --- | --- |
+| 导入模板 | 反复用同样的银行和账簿格式时，用[列模板](docs/profiles.md)把列映射、日期窗口、取反和拆并账设置存成 JSON；不包含交易行，不会自动储存。 |
+| 表头变更检查 | 换用下一期导出文件后先预检模板。指出需要人工处理的列，不能把同名歧义或消失的列悄悄换成其他列。 |
+| 导入体检 | 排查两张表的有效日期覆盖、异常行和重复记录线索；重复线索不等于业务重复。 |
+| 金额控制 | 比较收支和净额，并录入原表控制净额核对。无效记录不计入汇总；请先确认同币种及借贷方向。 |
+| 导入检查表导出 | 把发生净额、控制差额及异常行号另存为 CSV，不带交易编号或摘要，便于单独交接核查。 |
+| 未清账龄 | 用月末等基准日看各侧未清记录的时间分布、笔数与带符号金额；按来源日期统计，不是付款逾期判断。 |
+| 未清交接 CSV | 只交接尚未解决的来源记录和原因，匹配行及已采纳建议的来源行不再列出；不等于已入账或已核销。 |
+| 日期筛选 | 在原始结果上按日期范围组合状态、编号和备注。条件必须在同一侧记录满足，不改变对账过程。 |
+| 筛选结果导出 | 只导出符合当前条件的全部结果，不只导出当前页；原始全量导出保留。 |
+
+模板包含表头等配置元数据，交接 CSV 含业务记录。请在本地保管，向他人提供前先审查内容。不支持跨币种混算。不论采用何种复核判断，本工具都不会改写输入或执行会计分录。
+
+### 用演示数据跑一次月结
+
+- 打开「导入检查与金额控制」。左表原始发生净额是 `1975.50`，右表是 `1839.50`。默认不取反，对账净差 `136.00`；左表另有 1 条无效日期记录不计金额。将 `1975.50` 填入左表控制净额，能看到一致提示及无效行排除说明。
+- 把账龄基准日设为 `2026-10-31`。合成样例有 16 条未清来源行，其中 11 月的交易会单列在「基准日后」，不会误当成 10 月账龄。
+- 在复核工作台采纳 `960.00 = 360.00 + 600.00`。交接清单剩 13 条未清来源行，原始结果仍有 15 项。前者按来源行统计并退出已采纳项，后者按初始对账结果统计，两者口径不同。
 
 ## v0.2：拆并账和复核交接
 
@@ -50,4 +72,4 @@ node --test tests/*.test.js
 
 ---
 
-**English.** LedgerCheck Local reconciles two signed-amount CSV exports without uploading or storing them. Open `index.html`, load the synthetic demo, or map your date/amount/reference/memo columns. Exact reference matches are separated from ambiguous or date/amount-only suggestions. Optionally suggest exact, non-overlapping 1-to-2/3 reconciliations for human review. Export review decisions to a source-bound JSON checkpoint, or a report CSV with source line numbers. The UI is currently Simplified Chinese.
+**English.** LedgerCheck Local reconciles two signed-amount CSV exports without uploading or storing them. Open `index.html`, load the synthetic demo, or map your date/amount/reference/memo columns. Exact reference matches are separated from ambiguous or date/amount-only suggestions. Optionally suggest exact, non-overlapping 1-to-2/3 reconciliations for human review. Export review decisions to a source-bound JSON checkpoint, or a report CSV with source line numbers. v0.3 also adds reusable mapping profiles, schema previews, batch controls and a controls CSV, as-of aging, an unresolved handover CSV, and date-scoped views and exports. The UI is currently Simplified Chinese.

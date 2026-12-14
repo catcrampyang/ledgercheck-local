@@ -10,7 +10,22 @@ const drafts=new Map();
 const suggestionId=r=>'pair-'+r.left.line+'-'+r.right.line;
 const reviewNotice=t=>{$('reviewNotice').textContent=t;};
 const canDiscard=()=>!dirty||confirm('当前复核进度尚未导出为 JSON，继续将丢失修改。确定继续？');
-let rows=[],current=0;
+let rows=[],current=0,filteredRows=[],runData=null;
+const profilePanel=LedgerProfiles.mount({
+  host:$('profiles'),getPanes:()=>panes,
+  getSettings:()=>({window:$('days').valueAsNumber,reverse:$('invert').checked,split:$('split').checked}),
+  applySettings:({window,reverse,split})=>{
+    $('days').value=$('days').dataset.previous=String(window);
+    $('invert').checked=reverse;$('invert').dataset.previous=String(reverse);
+    $('split').checked=split;$('split').dataset.previous=String(split);
+  },
+  beforeApply:canDiscard,onApplied:()=>clearOutput(),download,notify
+});
+const controlPanel=LedgerControls.mount({host:$('controlHost'),download,notify});
+const closeoutPanel=LedgerCloseout.mount({host:$('closeoutHost'),download,notify});
+function refreshCloseout(){
+  if(runData) closeoutPanel.refresh({...runData,items:suggestions,decisions});
+}
 const demoData=[
 '交易日期,金额,流水号,摘要\n2026-10-01,1200.00,B-101,收到 October 展会款\n2026-10-02,-680.00,B-102,设备维修\n2026-10-03,306.50,,样品结算\n2026-10-04,40.00,,同额 A\n2026-10-04,40.00,,同额 B\n2026-10-05,89.00,B-105,只在流水出现\n2026-10-06,10.00,B-106,重复编号甲\n2026-10-06,10.00,B-106,重复编号乙\n2026-02-30,5.00,B-108,无效日期\n2026-11-01,960.00,,十月渠道结算',
 '日期,金额,凭证号,备注\n2026-10-01,1200,B-101,展会款\n2026-10-02,-665,B-102,账簿少计 15\n2026-10-04,306.5,,样品结算晚一天\n2026-10-04,40.00,,未注明用途\n2026-10-07,-12.00,B-107,只在账簿出现\n2026-10-06,10.00,B-106,编号待查\n2026-11-01,360.00,,渠道甲\n2026-11-02,600.00,,渠道乙'
@@ -25,7 +40,9 @@ function clearOutput(){
   $('reviewFilter').value='';$('reviewList').replaceChildren();
   $('saveReview').disabled=$('loadReview').disabled=true;
   reviewNotice('');notify('');
-  rows=[];$('results').hidden=true;$('detail').replaceChildren();$('summary').replaceChildren();}
+  rows=[];filteredRows=[];runData=null;controlPanel.refresh(null);closeoutPanel.refresh(null);
+  $('downloadFiltered').disabled=true;$('filterError').textContent='';
+  $('results').hidden=true;$('detail').replaceChildren();$('summary').replaceChildren();}
 function setPane(p,doc,note=''){
   p.doc=doc;p.fields={};
   const m=p.el.querySelector('.mapping');m.replaceChildren();m.hidden=!doc;
@@ -41,6 +58,7 @@ function setPane(p,doc,note=''){
     });
   }
   $('run').disabled=!panes.every(q=>q.doc);
+  profilePanel.refresh();
 }
 for(const p of panes){
   p.el.querySelector('input').addEventListener('change',async(e)=>{
@@ -75,7 +93,7 @@ function watch(control){
       control[key]=key==='checked'?control.dataset.previous==='true':control.dataset.previous;
       return;
     }
-    snapshot();clearOutput();
+    snapshot();clearOutput();profilePanel.refresh();
   });
 }
 function reset(){
@@ -106,6 +124,9 @@ function run(){
     $('splitInfo').textContent='一对一建议 '+pairs.length+' 项 · '+(!split?'未启用拆分与合并':
       groups.limited?'组合搜索量过大，未展示任何组合。请缩小日期窗口或分批导入。':
       '拆分与合并 '+proposals.length+' 组'+(groups.ambiguous?'（另有 '+groups.ambiguous+' 个组合共享来源行，已排除）':''));
+    runData={left:data[0],right:data[1],rows,params:{days,invert,split}};
+    controlPanel.refresh(runData);
+    refreshCloseout();
     renderReviews();
     enableCheckpoint({left:panes[0].doc,right:panes[1].doc,leftMap:maps[0],rightMap:maps[1],days,invert,split});
     const summary=$('summary');const count={};
@@ -115,7 +136,7 @@ function run(){
       if(!count[k])continue;
       const tag=document.createElement('span');tag.textContent=label+' '+count[k];summary.append(tag);filter.add(option(k,label));
     }
-    $('query').value='';current=0;$('results').hidden=false;render();
+    $('query').value=$('resultFrom').value=$('resultTo').value='';current=0;$('results').hidden=false;render();
     notify('已读取左表 '+panes[0].doc.rows.length+' 条、右表 '+panes[1].doc.rows.length+' 条。原始结果 '+rows.length+' 项。');
     $('results').scrollIntoView();
   }catch(err){notify(err.message);}
@@ -131,8 +152,13 @@ function side(q){
   return td;
 }
 function render(){
-  const s=$('filter').value,t=$('query').value.trim().toLowerCase();
-  const items=rows.filter(r=>(!s||r.status===s)&&(!t||[r.left?.id,r.left?.memo,r.right?.id,r.right?.memo].some(v=>(v||'').toLowerCase().includes(t))));
+  const [from,to]=[$('resultFrom'),$('resultTo')];
+  const {rows:items,error}=from.validity.valid&&to.validity.valid
+    ?LedgerResultFilter.filter(rows,{status:$('filter').value,query:$('query').value,from:from.value,to:to.value})
+    :{rows:[],error:'请输入有效的日期范围。'};
+  filteredRows=items;
+  $('filterError').textContent=error;
+  $('downloadFiltered').disabled=items.length===0;
   const pages=Math.max(1,Math.ceil(items.length/chunk));current=Math.min(current,pages-1);
   const body=$('detail');body.replaceChildren();
   items.slice(current*chunk,(current+1)*chunk).forEach(r=>{const tr=document.createElement('tr');tr.append(cell(L.labels[r.status]),side(r.left),side(r.right),cell(r.reason));body.append(tr);});
@@ -220,7 +246,7 @@ function renderCard(item){
       drafts.delete(id);
       if(status==='reset'){delete decisions[id];note.value='';}
       else decisions[id]={status,note:note.value};
-      markDirty();
+      markDirty();refreshCloseout();
       if($('reviewFilter').value)renderReviews();
       else {paint();counts();}
     });
@@ -251,6 +277,8 @@ function download(text,name,mime='text/csv'){
   const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $('download').addEventListener('click',()=>download(L.exportCsv(rows),'ledgercheck-report.csv'));
+$('downloadFiltered').addEventListener('click',()=>{if(filteredRows.length)download(L.exportCsv(filteredRows),'ledgercheck-filtered.csv');});
+for(const id of ['resultFrom','resultTo']) $(id).addEventListener('input',()=>{current=0;render();});
 function noDrafts(){
   if(!drafts.size)return true;
   const index=suggestions.findIndex(item=>drafts.has(item.id));
@@ -283,7 +311,7 @@ $('loadReview').addEventListener('change',async e=>{
     const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
     const restored=R.restore(text,fingerprint,suggestions.map(item=>item.id));
     if((dirty||Object.keys(decisions).length)&&!confirm('这将替换当前复核进度及备注，确定继续？'))return;
-    decisions=restored;drafts.clear();dirty=false;
+    decisions=restored;drafts.clear();dirty=false;refreshCloseout();
     $('reviewFilter').value='';reviewPage=0;renderReviews();
     reviewNotice('已恢复 '+Object.keys(decisions).length+' 条复核记录。请核对来源与内容。');
   }catch(err){if(token===importToken)reviewNotice('未恢复：'+err.message);}

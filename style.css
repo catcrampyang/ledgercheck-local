@@ -98,3 +98,14 @@ footer{padding-top:6px}
   .actions button{flex:auto}
   .pager{justify-content:center}
 }
+.tool-panel:not(:empty){margin-top:16px}
+details{border:1px solid var(--line);border-radius:8px;padding:.65em .85em}
+summary{font-weight:650;cursor:pointer}
+fieldset input[type=date]{min-width:0}
+#results>section>h2{margin-bottom:.55em}
+.result-nav{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;margin:18px 0}
+.result-nav a{color:var(--green);padding:.3em .65em;border:1px solid var(--line);border-radius:6px;background:#fff}
+.control-checks summary{overflow-wrap:anywhere}
+.control-checks table{min-width:33rem}
+.control-checks .entries{min-width:0}
+.control-checks input{display:block;width:100%;margin-top:.25rem}
