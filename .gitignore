@@ -1,0 +1,12 @@
+# Only synthetic CSV fixtures under samples are versioned.
+*.csv
+*.tsv
+*.xlsx
+*.xls
+!samples/bank-demo.csv
+!samples/ledger-demo.csv
+*.local
+.env*
+node_modules/
+.DS_Store
+ledgercheck-report*

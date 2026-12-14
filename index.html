@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';connect-src 'none';img-src 'self';form-action 'none';base-uri 'none'">
+<title>账合 LedgerCheck Local</title><link rel="stylesheet" href="style.css"><script src="reconcile.js" defer></script><script src="app.js" defer></script></head>
+<body><main>
+<header><p class="eyebrow">LEDGERCHECK LOCAL / 账合</p><h1>先找差异，再对账。</h1><p>把银行流水和账簿放在一起查缺对漏。CSV 文件只在当前浏览器内处理，本页不联网、不登录，也不保存历史。</p></header>
+<section class="controls" aria-label="导入"><div class="bar"><h2>01　导入两份账</h2><button id="demo" type="button">载入演示数据</button></div>
+<div class="columns">
+<fieldset id="left"><legend>左表 · 银行流水</legend><label>选择左表 CSV <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values"></label><p class="file-note" aria-live="polite"></p><div class="mapping" hidden></div></fieldset>
+<fieldset id="right"><legend>右表 · 公司账簿</legend><label>选择右表 CSV <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values"></label><p class="file-note" aria-live="polite"></p><div class="mapping" hidden></div></fieldset></div>
+<div class="bar options"><label>日期窗口（±天） <input id="days" type="number" min="0" max="30" step="1" value="2"></label><label><input id="invert" type="checkbox"> 右表金额取反</label><button id="run" class="primary" disabled>开始对账</button><button id="clear">清除</button></div>
+<p class="help">请使用同币种、同方向的带正负号金额。日期和金额必填，编号及备注选填。若借贷分成两列，请先转为一个带正负号的金额列。</p><p id="notice" role="status"></p></section>
+<section id="results" hidden><div class="bar"><h2>02　复核结果</h2><button id="download">导出全部结果 CSV</button></div>
+<div id="summary" class="summary"></div><p class="help">“编号匹配”是按规则对上的记录，不等于核销。“待确认”只有金额与日期证据，不会当作已匹配。</p>
+<div class="bar options"><label>筛选 <select id="filter"><option value="">全部</option></select></label><label>查找编号或备注 <input id="query" type="search" placeholder="例如 B-101"></label></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">状态</th><th scope="col">左表 · 行 / 日期 / 金额 / 编号 / 备注</th><th scope="col">右表 · 行 / 日期 / 金额 / 编号 / 备注</th><th scope="col">理由</th></tr></thead><tbody id="detail"></tbody></table></div>
+<div class="bar"><button id="prev">上一页</button><span id="page" aria-live="polite"></span><button id="next">下一页</button></div></section>
+<footer>账合 v0.1.0 · 人工复核工具，不写回原始账簿。</footer></main></body></html>
