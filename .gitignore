@@ -5,8 +5,14 @@
 *.xls
 !samples/bank-demo.csv
 !samples/ledger-demo.csv
+!samples/settlement-channel.csv
+!samples/settlement-bank.csv
 *.local
 .env*
 node_modules/
 .DS_Store
 ledgercheck-report*
+
+# Local export artifacts can contain sensitive metadata or notes.
+ledgercheck-profile*.json
+ledgercheck-review*.json

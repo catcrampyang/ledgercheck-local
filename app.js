@@ -30,6 +30,10 @@ const demoData=[
 '交易日期,金额,流水号,摘要\n2026-10-01,1200.00,B-101,收到 October 展会款\n2026-10-02,-680.00,B-102,设备维修\n2026-10-03,306.50,,样品结算\n2026-10-04,40.00,,同额 A\n2026-10-04,40.00,,同额 B\n2026-10-05,89.00,B-105,只在流水出现\n2026-10-06,10.00,B-106,重复编号甲\n2026-10-06,10.00,B-106,重复编号乙\n2026-02-30,5.00,B-108,无效日期\n2026-11-01,960.00,,十月渠道结算',
 '日期,金额,凭证号,备注\n2026-10-01,1200,B-101,展会款\n2026-10-02,-665,B-102,账簿少计 15\n2026-10-04,306.5,,样品结算晚一天\n2026-10-04,40.00,,未注明用途\n2026-10-07,-12.00,B-107,只在账簿出现\n2026-10-06,10.00,B-106,编号待查\n2026-11-01,360.00,,渠道甲\n2026-11-02,600.00,,渠道乙'
 ];
+const monthEndData=[
+  '交易日期,金额,流水号,摘要\n2026-10-30,50,T-01,停车费\n2026-11-01,1200,P-10,物业费到账\n2026-11-01,960,,渠道结算\n2026-10-32,20,X-1,日期待查',
+  '日期,金额,凭证号,备注\n2026-10-30,50,T-01,停车费\n2026-10-31,1200,P-10,物业费收款\n2026-10-31,360,,渠道甲\n2026-10-31,600,,渠道乙'
+];
 const fieldNames={date:'日期列',amount:'金额列',id:'编号列（选填）',memo:'备注列（选填）'};
 function notify(t){$('notice').textContent=t;}
 function option(value,label){const o=document.createElement('option');o.value=value;o.textContent=label;return o;}
@@ -41,6 +45,7 @@ function clearOutput(){
   $('saveReview').disabled=$('loadReview').disabled=true;
   reviewNotice('');notify('');
   rows=[];filteredRows=[];runData=null;controlPanel.refresh(null);closeoutPanel.refresh(null);
+  $('scopeSummary').textContent='';$('downloadExcluded').hidden=true;
   $('downloadFiltered').disabled=true;$('filterError').textContent='';
   $('results').hidden=true;$('detail').replaceChildren();$('summary').replaceChildren();}
 function setPane(p,doc,note=''){
@@ -88,32 +93,69 @@ function watch(control){
   const key=control.type==='checkbox'?'checked':'value';
   const snapshot=()=>{control.dataset.previous=String(control[key]);};
   snapshot();
-  control.addEventListener(control.type==='number'?'input':'change',()=>{
+  control.addEventListener(['number','date'].includes(control.type)?'input':'change',()=>{
     if(!canDiscard()){
       control[key]=key==='checked'?control.dataset.previous==='true':control.dataset.previous;
       return;
     }
+    if(control.id==='cutoffMode')$('cutoffDate').disabled=!control.checked;
     snapshot();clearOutput();profilePanel.refresh();
   });
 }
 function reset(){
   clearOutput();
   for(const p of panes){p.token++;p.el.querySelector('input').value='';setPane(p,null);}
+  $('cutoffMode').checked=false;$('cutoffMode').dataset.previous='false';
+  $('cutoffDate').disabled=true;$('cutoffDate').value=$('cutoffDate').dataset.previous='';
   $('days').value=$('days').dataset.previous='2';
   $('invert').checked=false;$('invert').dataset.previous='false';
   $('split').checked=true;$('split').dataset.previous='true';
   $('filter').value='';$('query').value='';notify('');
 }
 $('clear').addEventListener('click',()=>{if(canDiscard())reset();});
-['days','invert','split'].forEach(id=>watch($(id)));
-$('demo').addEventListener('click',()=>{if(!canDiscard())return;reset();panes.forEach((p,i)=>setPane(p,L.parse(demoData[i]),'合成演示 · '+(i?'公司账簿':'银行流水')));run();});
+['days','invert','split','cutoffMode','cutoffDate'].forEach(id=>watch($(id)));
+function demo(files,cutoff=''){
+  if(!canDiscard())return;
+  reset();
+  if(cutoff){
+    $('cutoffMode').checked=true;$('cutoffMode').dataset.previous='true';
+    $('cutoffDate').disabled=false;$('cutoffDate').value=$('cutoffDate').dataset.previous=cutoff;
+  }
+  panes.forEach((p,i)=>setPane(p,L.parse(files[i]),'合成演示 · '+(i?'公司账簿':'银行流水')));
+  run();
+}
+$('demo').addEventListener('click',()=>demo(demoData));
+$('cutoffDemo').addEventListener('click',()=>demo(monthEndData,'2026-10-31'));
+
+function showScope(data,cutoff){
+  const summary=$('scopeSummary');
+  if(!cutoff){
+    summary.textContent='全批次对账 · 账龄基准日和结果筛选均不改变匹配范围。';
+    return;
+  }
+  const describe=(side,q)=>side+'纳入有效 '+q.valid.length+' 行，剔除期后 '+q.excluded.length+
+    ' 行，无效待查 '+q.invalid.length+' 行（其中无法归期 '+q.unknown+' 行）';
+  const warning=data.some(q=>!q.valid.length)?' 有表未纳入有效记录，请核对数据覆盖范围。':'';
+  summary.textContent='截至 '+cutoff+'（含）重算 · '+describe('左表',data[0])+'；'+describe('右表',data[1])+
+    '。请核对完整期间及期初未清项。'+warning;
+  $('downloadExcluded').hidden=!data.some(q=>q.excluded.length);
+}
+$('downloadExcluded').addEventListener('click',()=>{
+  if(runData?.params.cutoff)download(LedgerCutoff.exportExcluded(runData),'ledgercheck-excluded.csv');
+});
 function run(){
   if(!$('results').hidden){$('results').scrollIntoView();return;}
   clearOutput();
   try{
     const maps=panes.map(p=>Object.fromEntries(Object.entries(p.fields).map(([k,v])=>[k,Number(v.value)])));
     const days=$('days').valueAsNumber,invert=$('invert').checked,split=$('split').checked;
-    const data=panes.map((p,i)=>L.normalize(p.doc,maps[i],{invert:i===1&&invert}));
+    const cutoff=$('cutoffMode').checked?$('cutoffDate').value:'';
+    if($('cutoffMode').checked&&(!cutoff||!$('cutoffDate').validity.valid)){
+      $('cutoffDate').focus();
+      throw Error('请填写有效的对账截止日，范围 1900-01-01 至 9999-12-31。');
+    }
+    const data=panes.map((p,i)=>LedgerCutoff.scope(
+      L.normalize(p.doc,maps[i],{invert:i===1&&invert}),p.doc,cutoff));
     rows=L.match(...data,days);
     const groups=split?LedgerSplits.find(rows,days):{proposals:[]};
     proposals=groups.proposals;
@@ -124,11 +166,12 @@ function run(){
     $('splitInfo').textContent='一对一建议 '+pairs.length+' 项 · '+(!split?'未启用拆分与合并':
       groups.limited?'组合搜索量过大，未展示任何组合。请缩小日期窗口或分批导入。':
       '拆分与合并 '+proposals.length+' 组'+(groups.ambiguous?'（另有 '+groups.ambiguous+' 个组合共享来源行，已排除）':''));
-    runData={left:data[0],right:data[1],rows,params:{days,invert,split}};
+    runData={left:data[0],right:data[1],rows,params:{days,invert,split,cutoff}};
+    showScope(data,cutoff);
     controlPanel.refresh(runData);
     refreshCloseout();
     renderReviews();
-    enableCheckpoint({left:panes[0].doc,right:panes[1].doc,leftMap:maps[0],rightMap:maps[1],days,invert,split});
+    enableCheckpoint({left:panes[0].doc,right:panes[1].doc,leftMap:maps[0],rightMap:maps[1],days,invert,split,cutoff});
     const summary=$('summary');const count={};
     rows.forEach(r=>{count[r.status]=(count[r.status]||0)+1;});
     const filter=$('filter');filter.replaceChildren(option('','全部'));
@@ -273,6 +316,11 @@ $('reviewPrev').addEventListener('click',()=>{reviewPage--;renderReviews();$('re
 $('reviewNext').addEventListener('click',()=>{reviewPage++;renderReviews();$('reviewTitle').scrollIntoView();});
 
 function download(text,name,mime='text/csv'){
+  const cutoff=runData?.params.cutoff;
+  if(cutoff&&name!=='ledgercheck-profile.json'){
+    name=name.startsWith('ledgercheck-handover-')?'ledgercheck-handover-cutoff-'+cutoff+'.csv':
+      name.replace(/\.(csv|json)$/, '-cutoff-'+cutoff+'.$1');
+  }
   const url=URL.createObjectURL(new Blob([text],{type:mime+';charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }

@@ -21,12 +21,22 @@
     return [doc.delimiter, doc.headers, doc.rows.map(r => [r.line, r.cells]), mapping];
   }
 
-  async function fingerprint({left, right, leftMap, rightMap, days, invert, split}) {
+  async function fingerprint({left, right, leftMap, rightMap, days, invert, split, cutoff = ''}) {
     if (!subtle) throw Error('当前浏览器无法计算复核指纹，请在本地文件或 HTTPS 下打开');
     if (!Number.isInteger(days) || days < 0 || days > 30 || typeof invert !== 'boolean' || typeof split !== 'boolean') {
       throw Error('日期窗口、取反或拆分设置无效');
     }
-    const text = JSON.stringify([format, version, source(left, leftMap), source(right, rightMap), days, invert, split]);
+    // Preserve the v0.2/v0.3 full-batch hash, but never share a decision
+    // between full-batch and cutoff runs, even if identical rows qualified.
+    const payload = [format, version, source(left, leftMap), source(right, rightMap), days, invert, split];
+    if (cutoff !== '') {
+      if (typeof cutoff !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(cutoff) || cutoff < '1900-01-01' ||
+          !Number.isFinite(Date.parse(cutoff)) || new Date(cutoff).toISOString().slice(0, 10) !== cutoff) {
+        throw Error('无效的对账截止日');
+      }
+      payload.push(['cutoff', cutoff]);
+    }
+    const text = JSON.stringify(payload);
     const bytes = await subtle.digest('SHA-256', new TextEncoder().encode(text));
     return Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, '0')).join('');
   }
@@ -89,7 +99,7 @@
       throw Error('复核文件格式、版本或记录数量不正确');
     }
     checkHash(file.fingerprint);
-    if (file.fingerprint !== hash) throw Error('原始表格、列映射或对账设置与复核文件不一致');
+    if (file.fingerprint !== hash) throw Error('原始表格、列映射、对账截止日或其他设置与复核文件不一致');
     if (typeof allowedIds === 'string' || typeof allowedIds?.[Symbol.iterator] !== 'function') throw Error('缺少可复核项');
     const allowed = new Set(allowedIds), result = {};
     for (const item of file.decisions) {

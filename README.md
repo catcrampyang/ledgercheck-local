@@ -9,9 +9,19 @@
 1. 下载或解压整个仓库，双击 `index.html`（现代 Chrome、Edge 等）。
 2. 点「载入演示数据」，先看一笔编号匹配、一笔金额不符、一个同额多候选组和一个重复编号组。
 3. 导入左右两份 CSV，核对日期、净金额、编号及备注的列映射；设置允许的日期差后，点「开始对账」。
-4. 先检查导入覆盖范围与金额控制，再核对有差异的原始结果和候选建议。月末可按基准日看未清账龄，导出交接清单。
+4. 先检查导入覆盖范围与金额控制，再核对有差异的原始结果和候选建议。月末用「按截止日重算」先确定匹配范围，再看未清账龄、导出交接清单。
 
 源文件与结果留在本机。页面不使用网络请求、不保存历史；请把导出的报告像原始对账材料一样妥善保管。仓库中的 `samples/` 都是合成演示数据。
+
+## v0.4：月结、渠道到账与余额调节
+
+| 工具 | 解决的问题 |
+| --- | --- |
+| 月结截止日重算（首页） | 在匹配、拆并账之前按截止日限定两边记录。留住真正跨月的未清项；排除的期后行有可核对的来源行号，无法归期的无效行仍需检查。复核进度与本次截止日绑定。 |
+| [渠道结算核对](settlement.html) | 按可信批次号计算收款 − 退款 − 手续费 + 退还手续费，与银行实际到账逐批核对。提供标准化 CSV 模板，不直接读取某个支付平台的原始账单。 |
+| [余额调节试算](balance.html) | 填同一截止日的银行和账簿原余额，人工登记四类已核实的未达账项，对照两边调后余额和剩余差额。不会把所有单边记录自动列为未达。 |
+
+[实际场景、样例与参考依据](docs/finance-scenarios.md)。所有演示都是合成数据；不使用真实客户账目。不联网，不写回账簿，也不替代复核、审批或结账。
 
 ## v0.3：从导入到月结交接
 
@@ -22,17 +32,17 @@
 | 导入体检 | 排查两张表的有效日期覆盖、异常行和重复记录线索；重复线索不等于业务重复。 |
 | 金额控制 | 比较收支和净额，并录入原表控制净额核对。无效记录不计入汇总；请先确认同币种及借贷方向。 |
 | 导入检查表导出 | 把发生净额、控制差额及异常行号另存为 CSV，不带交易编号或摘要，便于单独交接核查。 |
-| 未清账龄 | 用月末等基准日看各侧未清记录的时间分布、笔数与带符号金额；按来源日期统计，不是付款逾期判断。 |
+| 未清账龄 | 给当前未清项计算时间分布、笔数与带符号金额；只改账龄基准日不会重算匹配，做历史月结需开启 v0.4 的截止日模式。 |
 | 未清交接 CSV | 只交接尚未解决的来源记录和原因，匹配行及已采纳建议的来源行不再列出；不等于已入账或已核销。 |
 | 日期筛选 | 在原始结果上按日期范围组合状态、编号和备注。条件必须在同一侧记录满足，不改变对账过程。 |
 | 筛选结果导出 | 只导出符合当前条件的全部结果，不只导出当前页；原始全量导出保留。 |
 
 模板包含表头等配置元数据，交接 CSV 含业务记录。请在本地保管，向他人提供前先审查内容。不支持跨币种混算。不论采用何种复核判断，本工具都不会改写输入或执行会计分录。
 
-### 用演示数据跑一次月结
+### 用完整批次演示检查与交接
 
 - 打开「导入检查与金额控制」。左表原始发生净额是 `1975.50`，右表是 `1839.50`。默认不取反，对账净差 `136.00`；左表另有 1 条无效日期记录不计金额。将 `1975.50` 填入左表控制净额，能看到一致提示及无效行排除说明。
-- 把账龄基准日设为 `2026-10-31`。合成样例有 16 条未清来源行，其中 11 月的交易会单列在「基准日后」，不会误当成 10 月账龄。
+- 把账龄基准日设为 `2026-10-31`。合成样例有 16 条未清来源行，其中仍未清的 11 月交易会单列在「基准日后」。这只是全批次匹配结果的账龄，并非截至 10 月末的未清快照。
 - 在复核工作台采纳 `960.00 = 360.00 + 600.00`。交接清单剩 13 条未清来源行，原始结果仍有 15 项。前者按来源行统计并退出已采纳项，后者按初始对账结果统计，两者口径不同。
 
 ## v0.2：拆并账和复核交接
@@ -72,4 +82,4 @@ node --test tests/*.test.js
 
 ---
 
-**English.** LedgerCheck Local reconciles two signed-amount CSV exports without uploading or storing them. Open `index.html`, load the synthetic demo, or map your date/amount/reference/memo columns. Exact reference matches are separated from ambiguous or date/amount-only suggestions. Optionally suggest exact, non-overlapping 1-to-2/3 reconciliations for human review. Export review decisions to a source-bound JSON checkpoint, or a report CSV with source line numbers. v0.3 also adds reusable mapping profiles, schema previews, batch controls and a controls CSV, as-of aging, an unresolved handover CSV, and date-scoped views and exports. The UI is currently Simplified Chinese.
+**English.** LedgerCheck Local reconciles two signed-amount CSV exports without uploading or storing them. Open `index.html`, load the synthetic demo, or map your date/amount/reference/memo columns. Exact reference matches are separated from ambiguous or date/amount-only suggestions. Optionally suggest exact, non-overlapping 1-to-2/3 reconciliations for human review. Export review decisions to a source-bound JSON checkpoint, or a report CSV with source line numbers. v0.3 also adds reusable mapping profiles, schema previews, batch controls and a controls CSV, as-of aging, an unresolved handover CSV, and date-scoped views and exports. v0.4 adds pre-match historical cutoff, explicit batch-based settlement checks, and a manual bank balance adjustment worksheet. The UI is currently Simplified Chinese.

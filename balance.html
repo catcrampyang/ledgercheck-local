@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';connect-src 'none';img-src 'self';form-action 'none';base-uri 'none'">
+  <title>余额调节试算 · 账合</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="balance.css">
+  <script src="reconcile.js" defer></script>
+  <script src="balance.js" defer></script>
+</head>
+<body><main>
+<header>
+  <div class="bar"><strong class="brand">账合 <span>LEDGERCHECK</span></strong><span class="offline">本地处理 · 不联网</span></div>
+  <a href="index.html">← 返回两表对账</a>
+  <h1>余额调节试算</h1>
+  <p>录入同一账户、同一币种的两边期末余额，逐笔登记已核实的未达项。这里独立试算，不自动带入对账差异，也不改账。</p>
+</header>
+<section aria-labelledby="closingTitle">
+  <div class="bar">
+    <h2 id="closingTitle"><small>01</small> 调节前余额</h2>
+    <div class="bar tools"><button id="balanceDemo">载入演示数据</button><button id="balanceClear">清空</button></div>
+  </div>
+  <div class="opening">
+    <label>截止日<input id="balanceDate" type="date" min="1900-01-01" max="9999-12-31" required autocomplete="off"></label>
+    <label>银行对账单期末余额<input id="bankBalance" placeholder="例如 10000.00" required autocomplete="off"></label>
+    <label>企业日记账期末余额<input id="bookBalance" placeholder="例如 10855.00" required autocomplete="off"></label>
+  </div>
+  <p class="help">按资金余额的同一方向填写，负余额带负号。不要填本期收支净额或已调节的余额。</p>
+</section>
+<section aria-labelledby="linesTitle">
+  <div class="bar"><h2 id="linesTitle"><small>02</small> 已核实的未达项</h2><a href="#trialTitle">查看试算结果 ↓</a></div>
+  <p class="help">只登记截至当日一边已记、另一边尚未记的项目。金额填正数，方向由类别决定。未查明差额请另行核实，不要倒挤金额。无未达项时不加行。</p>
+  <div id="balanceLines"></div>
+  <button id="addBalanceLine">＋ 添加未达项</button>
+</section>
+<section aria-labelledby="trialTitle">
+  <div class="bar">
+    <h2 id="trialTitle"><small>03</small> 试算结果</h2>
+    <button id="balanceExport" class="primary" disabled>导出调节表 CSV</button>
+  </div>
+  <p id="trialStatus" role="status"></p>
+  <div class="columns" id="trialOutput" hidden></div>
+  <p class="help">试算差额为银行调节后余额减企业调节后余额。等额不代表核对无误或已结账。CSV 包含编号和原因，请妥善保管。页面不会保存历史。</p>
+</section>
+<footer>账合 · 人工辅助试算，不替代账务处理和复核。</footer>
+</main></body></html>

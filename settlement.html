@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';connect-src 'none';img-src 'self';form-action 'none';base-uri 'none'">
+  <title>渠道结算核对 · 账合</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="settlement.css">
+  <script src="reconcile.js" defer></script>
+  <script src="settlement.js" defer></script>
+</head>
+<body><main>
+<header>
+  <div class="bar"><strong class="brand">账合 <span>LEDGERCHECK</span></strong><span class="offline">本地处理 · 不联网</span></div>
+  <a href="index.html">← 银行流水与账簿对账</a>
+  <h1>渠道结算核对</h1>
+  <p>按结算批次，把渠道应结净额与银行实际到账逐批比较。同一批可分多笔到账，差一分也会单独列出。</p>
+  <div class="formula">应结净额 ＝ 收款 − 退款 − 手续费 ＋ 退还手续费</div>
+</header>
+<section aria-labelledby="inputTitle">
+  <div class="bar"><h2 id="inputTitle"><small>01</small> 导入标准表</h2><button id="demo">载入结算演示</button></div>
+  <p class="help">请先将原始账单整理为下列格式。一次只核对同一渠道、账户、币种和结算范围，批次号须能关联两表，不能直接导入支付平台原始账单。</p>
+  <div class="columns">
+    <fieldset><legend>渠道明细</legend>
+      <p>批次号，明细号，类型，金额</p>
+      <p class="help">金额填非负数。类型只填「收款」「退款」「手续费」或「退还手续费」。</p>
+      <div class="bar"><label class="load">选择渠道 CSV<input id="channel" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values"></label><button id="channelTemplate">下载渠道模板</button></div>
+      <p class="help" id="channelNote" role="status"></p>
+    </fieldset>
+    <fieldset><legend>银行流水</legend>
+      <p>批次号，流水号，金额</p>
+      <p class="help">银行到账填正数，扣款填负数。多笔流水的净额合并后再核对。</p>
+      <div class="bar"><label class="load">选择银行 CSV<input id="bank" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values"></label><button id="bankTemplate">下载银行模板</button></div>
+      <p class="help" id="bankNote" role="status"></p>
+    </fieldset>
+  </div>
+  <p class="help">明细号和流水号须在各自文件内唯一。编号去除首尾空格后精确比较，区分大小写和前导零。各文件最多 10 MiB、30,000 行数据；支持 UTF-8 或 GB18030。</p>
+  <div class="bar options"><button id="compare" class="primary" disabled>按批次核对</button><button id="clear">清除全部</button></div>
+  <p id="notice" role="status"></p>
+</section>
+<section id="results" aria-labelledby="resultTitle" hidden>
+  <div class="bar"><h2 id="resultTitle"><small>02</small> 批次核对结果</h2><div class="bar reports"><button id="summaryCsv">导出全部批次 CSV</button><button id="issuesCsv" class="primary">导出异常明细 CSV</button></div></div>
+  <p id="warning" role="alert"></p>
+  <div class="summary" id="counts" aria-live="polite"></div>
+  <p class="help">差额 ＝ 应结净额 − 银行净额，正数表示银行少到。只比较双方齐全且数据有效的批次；金额相等不代表业务正确或已核销。</p>
+  <div class="bar options"><label>显示 <select id="filter"><option value="">全部</option><option value="issues">只看异常</option><option value="gap">仅金额有差</option><option value="missing">仅缺一侧</option><option value="blocked">仅数据问题</option><option value="equal">仅金额相等</option></select></label>
+    <label>查找批次号 <input id="search" type="search" placeholder="区分大小写"></label>
+  </div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="批次表，可横向滚动"><table>
+    <thead><tr><th>状态</th><th>批次号 / 核查建议</th><th>应结净额</th><th>银行净额</th><th>差额</th><th>明细 · 渠道 / 银行</th></tr></thead>
+    <tbody id="batchBody"></tbody>
+  </table></div>
+  <div class="bar pager"><button id="prev">上一页</button><span id="page" aria-live="polite"></span><button id="next">下一页</button></div>
+  <p class="help">导出不受筛选影响。「全部批次」含各项金额和笔数；「异常明细」含异常批次所有源行、行号与编号。请按业务材料保管。</p>
+</section>
+<section id="details" aria-labelledby="batchTitle" hidden>
+  <div class="bar"><h2 id="batchTitle" tabindex="-1"></h2><button id="back">返回批次表 ↑</button></div>
+  <p id="breakdown" class="formula"></p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="批次明细，可横向滚动"><table>
+    <thead><tr><th>来源 / 行号</th><th>明细号或流水号</th><th>类型</th><th>带符号金额</th><th>数据问题</th></tr></thead>
+    <tbody id="detailBody"></tbody>
+  </table></div>
+  <div class="bar pager"><button id="detailPrev">上一页</button><span id="detailPage" aria-live="polite"></span><button id="detailNext">下一页</button></div>
+</section>
+<footer>账合 v0.4.0 · 不保存历史，不写回账簿。切换页面将结束本次核对。</footer>
+</main></body></html>

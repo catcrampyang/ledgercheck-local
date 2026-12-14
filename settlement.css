@@ -1,0 +1,24 @@
+.formula{padding:.7em 1em;border-radius:8px;background:var(--tint);font-weight:650;overflow-wrap:anywhere}
+header .formula{background:#e3ede3;width:fit-content}
+fieldset p.help{min-height:3.2em}
+fieldset .bar{margin:12px 0 0;justify-content:flex-start}
+fieldset p[role=status]{min-height:0}
+fieldset .bar button{background:transparent;border:1px solid transparent;text-decoration:underline;text-underline-offset:4px}
+.reports{margin:0}
+#batchTitle,.bar label,fieldset{overflow-wrap:anywhere;min-width:0}
+#batchBody td:nth-child(n+3),#detailBody td:nth-child(4){font-variant-numeric:tabular-nums}
+#batchBody td:nth-child(n+3),#batchBody th:nth-child(n+3){text-align:right}
+#warning:not(:empty),#batchBody tr:not([data-state="equal"]) td:first-child{color:#8b3d1b}
+#warning:not(:empty){background:#fff1e2;border-radius:8px;padding:.65rem .85rem;font-weight:600}
+#batchBody td:nth-child(5){font-weight:700}
+#batchBody tr[data-state="gap"] td:nth-child(5){color:#8b3d1b;background:#fff7ee}
+#batchBody th:nth-child(2){width:26%}
+#batchBody td:nth-child(2) span{display:block}
+#batchBody td:nth-child(2) .help{font-size:.8rem}
+@media(max-width:680px){
+  .columns{grid-template-columns:minmax(0,1fr)}
+  fieldset p.help{min-height:0}
+  fieldset .bar{gap:4px}
+  button,.load{white-space:normal}
+  label input[type=search]{display:block}
+}

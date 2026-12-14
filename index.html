@@ -14,6 +14,7 @@
   <script src="controls.js" defer></script>
   <script src="closeout.js" defer></script>
   <script src="result-filter.js" defer></script>
+  <script src="cutoff.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body><main>
@@ -21,9 +22,13 @@
   <div class="bar"><strong class="brand">账合 <span>LEDGERCHECK</span></strong><span class="offline">本地处理 · 不联网</span></div>
   <h1>先找差异，再对账。</h1>
   <p>比对银行流水和账簿，找出可能拆分或合并的收付款。CSV 文件只在当前浏览器内处理，本页不联网、不登录，也不保存历史。</p>
+  <nav class="result-nav" aria-label="其他工具">
+    <a href="balance.html" target="_blank" rel="noopener">余额调节试算</a>
+    <a href="settlement.html" target="_blank" rel="noopener">渠道结算核对</a>
+  </nav>
 </header>
 <section class="controls" aria-label="导入">
-  <div class="bar"><h2><small>01</small> 导入两份账</h2><button id="demo">载入演示数据</button></div>
+  <div class="bar"><h2><small>01</small> 导入两份账</h2><div><button id="demo">载入演示数据</button> <button id="cutoffDemo">跨月演示</button></div></div>
   <div class="columns">
     <fieldset id="left"><legend>左表 · 银行流水</legend>
       <label class="load">选择左表 CSV<input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values"></label>
@@ -35,6 +40,14 @@
     </fieldset>
   </div>
   <p class="help">选择同币种、同方向的带正负号金额。日期和金额必填；借贷分列时请先合并成一列。每份最多 10 MiB、30,000 条。</p>
+  <fieldset>
+    <legend>对账范围</legend>
+    <div class="bar">
+      <label><input id="cutoffMode" type="checkbox"> 按截止日重算</label>
+      <label>对账截止日（含当日） <input id="cutoffDate" type="date" min="1900-01-01" max="9999-12-31" required disabled></label>
+    </div>
+    <p class="help">默认按全批次匹配。做月结时勾选并指定日期，两表先剔除期后记录，再匹配。范围不随列模板保存，换期请核对。请自行确认已导入完整期间及期初未清项。</p>
+  </fieldset>
   <div class="bar options">
     <label>日期窗口（±天） <input id="days" type="number" min="0" max="30" step="1" value="2"></label>
     <label><input id="invert" type="checkbox"> 右表金额取反</label>
@@ -48,6 +61,10 @@
   <nav class="result-nav" aria-label="结果导航">
     <a href="#controlPanel">导入检查</a><a href="#reviewTitle">人工复核</a><a href="#closeoutPanel">账龄与交接</a><a href="#base">原始结果</a>
   </nav>
+  <div class="bar">
+    <strong id="scopeSummary"></strong>
+    <button id="downloadExcluded" hidden>导出期后行号 CSV</button>
+  </div>
   <section id="controlPanel" aria-labelledby="controlTitle"><h2 id="controlTitle">导入检查与金额控制</h2><div id="controlHost"></div></section>
   <section aria-labelledby="reviewTitle">
     <div class="bar"><h2 id="reviewTitle"><small>02</small> 复核工作台</h2><a href="#base">查看原始对账结果 ↓</a></div>
@@ -58,7 +75,7 @@
       <label class="load">恢复进度 JSON<input id="loadReview" type="file" accept=".json,application/json" disabled></label>
       <button id="downloadReview" class="primary">导出复核报告 CSV</button>
     </div>
-    <p class="help">下次先导入同一对文件，保持列和选项一致，再恢复进度。JSON 明文包含备注，请妥善保管；文件一致不证明记录来源。报告包含全部原始结果和组合建议。</p>
+    <p class="help">下次先导入同一对文件，保持列、选项和对账截止日一致，再恢复进度。JSON 明文包含备注，请妥善保管；文件一致不证明记录来源。报告包含本次范围内的原始结果和组合建议。</p>
     <p id="reviewNotice" role="status"></p>
     <div class="bar reviewHead">
       <strong id="reviewCount" aria-live="polite"></strong>
@@ -78,7 +95,7 @@
       <label>截止日期 <input id="resultTo" type="date" min="1900-01-01" max="9999-12-31"></label>
       <button id="downloadFiltered" disabled>导出当前筛选 CSV</button>
     </div>
-    <p class="help">日期、编号和备注条件需同时在同一来源行满足。设置日期后隐藏无效行；导出包含符合当前筛选的所有页。</p>
+    <p class="help">这里只筛选结果，不重算匹配。日期、编号和备注条件需同时在同一来源行满足。设置日期后隐藏无效行；导出包含符合当前筛选的所有页。</p>
     <p id="filterError" role="status" class="help"></p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="对账明细，可横向滚动"><table>
       <thead><tr><th scope="col">状态</th><th scope="col">左表 · 行 / 日期 / 金额 / 编号 / 备注</th><th scope="col">右表 · 行 / 日期 / 金额 / 编号 / 备注</th><th scope="col">理由</th></tr></thead>
@@ -87,5 +104,5 @@
     <div class="bar pager"><button id="prev">上一页</button><span id="page" aria-live="polite"></span><button id="next">下一页</button></div>
   </section>
 </div>
-<footer>账合 v0.3.0 · 人工复核工具，不写回原始账簿。</footer>
+<footer>账合 v0.4.0 · 人工复核工具，不写回原始账簿。</footer>
 </main></body></html>

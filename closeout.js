@@ -24,6 +24,7 @@
   // that row; it never contributes a second amount or another row.
   function summarize({rows, items = [], decisions = {}, params = {}}, asOf) {
     const [iso, day] = L.date(asOf);
+    if (params.cutoff && params.cutoff !== iso) throw Error('账龄基准日须与对账截止日相同。');
     const refs = {left:new Map(), right:new Map()};
     for (const item of items) {
       const review = Object.hasOwn(decisions, item.id) ? decisions[item.id].status : 'pending';
@@ -47,7 +48,7 @@
         details.push({side, q, row, ref, days, band:bucket.label});
       }
     }
-    return {asOf:iso, invert:!!params.invert, buckets, details};
+    return {asOf:iso, cutoff:params.cutoff || '', invert:!!params.invert, buckets, details};
   }
 
   function nextStep({q, row, ref}) {
@@ -60,10 +61,11 @@
     return '查找对侧记录，检查是否跨期';
   }
 
-  function exportCsv({asOf, invert, details}) {
+  function exportCsv({asOf, cutoff, invert, details}) {
     const line = cells => cells.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',');
     const header = ['基准日','账龄区间','相隔天数','来源','行号','日期','编号','对账金额','金额口径',
       '原始状态','原因','候选编号','复核状态','下一步'];
+    if (cutoff) header.push('对账截止日（含当日）');
     const lines = [line(header)];
     for (const detail of details) {
       const {side, q, row, ref, days, band} = detail;
@@ -74,7 +76,7 @@
         q.error ? '' : L.protect(q.id), q.error ? '' : L.money(q.cents),
         q.error ? '不计金额' : side === 'right' && invert ? '右表取反后' : '按映射',
         L.labels[row.status], L.protect(row.reason), L.protect(ref?.item.id),
-        !ref ? '' : ref.review === 'rejected' ? '已排除' : '待复核', nextStep(detail)]));
+        !ref ? '' : ref.review === 'rejected' ? '已排除' : '待复核', nextStep(detail), ...(cutoff ? [cutoff] : [])]));
     }
     return '\uFEFF' + lines.join('\r\n') + '\r\n';
   }
@@ -94,7 +96,7 @@
     label.append(input); bar.append(label, button);
     const summary = el('p', '', 'agingSummary');
     summary.setAttribute('role', 'status');
-    const hint = el('p', '默认取两表最晚有效日期。按交易日期计算相隔天数，不代表逾期；基准日后的行单列。编号匹配和已采纳的行不计入，排除建议不等于解决差异。');
+    const hint = el('p');
     hint.className = 'help';
     const wrap = el('div'), table = el('table'), head = el('thead'), titles = el('tr');
     wrap.className = 'table-wrap'; wrap.tabIndex = 0; wrap.setAttribute('role', 'region');
@@ -140,8 +142,14 @@
       catch (err) { notify(err.message); }
     });
     return {refresh(next) {
+      const cutoff = next?.params?.cutoff;
+      input.disabled = !!cutoff;
       if (!next) input.value = '';
+      else if (cutoff) input.value = cutoff;
       else if (next.rows !== data?.rows) input.value = defaultDate(next.rows);
+      hint.textContent = (cutoff ? '已按截止日重算，账龄基准日与截止日一致。'
+        : '全批次：改基准日只改变账龄，不会还原历史未清项。做月结请在导入区选「按截止日重算」。') +
+        '按交易日期计算相隔天数，不代表逾期。编号匹配和已采纳的行不计入，排除建议不等于解决差异。';
       data = next;
       render();
     }};
