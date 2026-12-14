@@ -16,18 +16,21 @@
   function parse(text) {
     text = text.replace(/^\uFEFF/, '');
     // Determine delimiter from the first nonempty logical CSV row.
-    let quote = false, counts = { ',':0, '\t':0, ';':0 };
+    let quote=false, hasData=false, counts={ ',':0, '\t':0, ';':0 };
     for (let i=0;i<text.length;i++) {
       const x=text[i];
-      if (x === '"') quote=!quote;
-      if (quote) continue;
-      if (Object.hasOwn(counts,x)) counts[x]++;
-      if ((x==='\r'||x==='\n') && Object.values(counts).some(Boolean)) break;
+      if(x==='"'){quote=!quote;continue;}
+      if(quote){if(x.trim())hasData=true;continue;}
+      if(x==='\r'||x==='\n'){
+        if(hasData)break;
+        counts={ ',':0, '\t':0, ';':0 };
+      }else if(Object.hasOwn(counts,x))counts[x]++;
+      else if(x.trim())hasData=true;
     }
     const sep = Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
     let rows=[],row=[],value='',inside=false,closed=false,line=1,start=1;
-    const cell=()=>{row.push(value);value='';closed=false;};
-    const end=()=>{cell();if(row.some(x=>x.trim())) rows.push({line:start,cells:row});row=[];};
+    const cell=()=>{if(row.length>=256) throw Error('每行最多 256 列，起始行 '+start);row.push(value);value='';closed=false;};
+    const end=()=>{cell();if(row.some(x=>x.trim())){rows.push({line:start,cells:row});if(rows.length>maxRows+1) throw Error('每份文件最多 '+maxRows+' 条记录');}row=[];};
     for (let i=0;i<text.length;i++) {
       let ch=text[i];
       if(inside){
@@ -49,14 +52,25 @@
   function amount(input) {
     let raw=input.trim();
     if(/^\(.+\)$/.test(raw)) raw='-'+raw.slice(1,-1).trim();
+    if(raw.length>36) throw Error('金额超过 24 位整数的上限');
     const m=/^([+-]?)(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/.exec(raw);
     if(!m) throw Error('金额必须是带正负号的数字（最多两位小数）');
-    const units=BigInt(m[2].replace(/,/g,''))*100n+BigInt((m[3]||'').padEnd(2,'0'));
+    const digits=m[2].replace(/,/g,'');
+    if(digits.length>24) throw Error('金额超过 24 位整数的上限');
+    const units=BigInt(digits)*100n+BigInt((m[3]||'').padEnd(2,'0'));
     return m[1]==='-'?-units:units;
   }
   function date(input) {
-    let m=/^(\d{4})([-/年])(\d{1,2})([-/月])(\d{1,2})(日)?$/.exec(input.trim());
-    if(!m||Number(m[1])<1900|| (m[2]==='年' ? m[4]!=='月' : m[2]!==m[4]||m[6])) throw Error('日期请用 YYYY-MM-DD 或 YYYY/MM/DD');
+    let raw=input.trim();
+    const timestamp=/^(.+?)[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?$/.exec(raw);
+    if(timestamp){
+      if(+timestamp[2]>23||+timestamp[3]>59||+(timestamp[4]||0)>59) throw Error('无效的日历日期或时间');
+      raw=timestamp[1];
+    }
+    const compact=/^(\d{4})(\d{2})(\d{2})$/.exec(raw);
+    if(compact) raw=[compact[1],compact[2],compact[3]].join('-');
+    const m=/^(\d{4})([-/年])(\d{1,2})([-/月])(\d{1,2})(日)?$/.exec(raw);
+    if(!m||Number(m[1])<1900|| (m[2]==='年' ? m[4]!=='月' : m[2]!==m[4]||m[6])) throw Error('日期请用 YYYY-MM-DD、YYYY/MM/DD 或 YYYYMMDD');
     const y=+m[1],mo=+m[3],d=+m[5], stamp=Date.UTC(y,mo-1,d),check=new Date(stamp);
     if(check.getUTCMonth()!==mo-1||check.getUTCDate()!==d||check.getUTCFullYear()!==y) throw Error('无效的日历日期');
     return [check.toISOString().slice(0,10),stamp/dayMs];
@@ -143,7 +157,7 @@
   const labels={matched:'编号匹配',suggested:'待确认',conflict:'编号有差异',duplicate:'编号冲突',invalid_left:'左表无效行',invalid_right:'右表无效行',left_only:'仅左表',right_only:'仅右表',ambiguous_left:'左表多候选',ambiguous_right:'右表多候选'};
   function protect(x){
     x=String(x??'');
-    return /^[\s\u200b\ufeff]*[=+\-@]/u.test(x) || /^[\t\r\n]/.test(x) ? "'"+x : x;
+    return /^[\s\u200b\ufeff]*[=+\-@＝＋－＠]/u.test(x) || /^[\t\r\n]/.test(x) ? "'"+x : x;
   }
   function exportCsv(rows){
     const esc=(x)=>'"'+String(x).replace(/"/g,'""')+'"';

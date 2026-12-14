@@ -77,3 +77,19 @@ test('large same-amount cluster does not build every pair',()=>{
  const out=L.match({valid:a,invalid:[]},{valid:b,invalid:[]},0);
  assert.equal(out.length,2*n);assert.equal(out[0].status,'ambiguous_left');
 });
+test('bank exports may contain compact dates or a local timestamp; date stays as written',()=>{
+ assert.equal(L.date('20261001')[0],'2026-10-01');
+ assert.equal(L.date('2026/10/1 23:59:59.123')[0],'2026-10-01');
+ for(const s of ['20261032','2026-10-01 24:00','2026-10-01 23:59:60','2026-10-01T20:00:00+08:00'])assert.throws(()=>L.date(s),/日期/);
+});
+test('limits pathological amount digits and protects full-width formula markers',()=>{
+ assert.throws(()=>L.amount('1'.repeat(5000)),/24 位/);
+ assert.throws(()=>L.amount('1'.repeat(25)),/24 位/);
+ assert.equal(L.protect('＝示例'),"'＝示例");
+});
+test('leading whitespace records cannot hijack the delimiter; column width is bounded',()=>{
+ const doc=L.parse('\n\t \r\ndate,amount\n20261001,2');
+ assert.equal(doc.delimiter,',');assert.deepEqual(doc.headers,['date','amount']);
+ assert.equal(doc.rows[0].line,4);
+ assert.throws(()=>L.parse(Array(257).fill('x').join(',')),/256 列/);
+});

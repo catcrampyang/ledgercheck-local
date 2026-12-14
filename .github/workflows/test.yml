@@ -12,6 +12,6 @@ jobs:
       - name: Check runtime
         run: node --version
       - name: Validate scripts
-        run: node --check reconcile.js && node --check app.js
+        run: for file in *.js; do node --check "$file" || exit 1; done
       - name: Run unit tests
         run: node --test tests/*.test.js

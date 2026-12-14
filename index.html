@@ -1,18 +1,74 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';connect-src 'none';img-src 'self';form-action 'none';base-uri 'none'">
-<title>账合 LedgerCheck Local</title><link rel="stylesheet" href="style.css"><script src="reconcile.js" defer></script><script src="app.js" defer></script></head>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';connect-src 'none';img-src 'self';form-action 'none';base-uri 'none'">
+  <title>账合 · LedgerCheck Local</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="reconcile.js" defer></script>
+  <script src="splits.js" defer></script>
+  <script src="review.js" defer></script>
+  <script src="review-report.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
 <body><main>
-<header><p class="eyebrow">LEDGERCHECK LOCAL / 账合</p><h1>先找差异，再对账。</h1><p>把银行流水和账簿放在一起查缺对漏。CSV 文件只在当前浏览器内处理，本页不联网、不登录，也不保存历史。</p></header>
-<section class="controls" aria-label="导入"><div class="bar"><h2>01　导入两份账</h2><button id="demo" type="button">载入演示数据</button></div>
-<div class="columns">
-<fieldset id="left"><legend>左表 · 银行流水</legend><label>选择左表 CSV <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values"></label><p class="file-note" aria-live="polite"></p><div class="mapping" hidden></div></fieldset>
-<fieldset id="right"><legend>右表 · 公司账簿</legend><label>选择右表 CSV <input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values"></label><p class="file-note" aria-live="polite"></p><div class="mapping" hidden></div></fieldset></div>
-<div class="bar options"><label>日期窗口（±天） <input id="days" type="number" min="0" max="30" step="1" value="2"></label><label><input id="invert" type="checkbox"> 右表金额取反</label><button id="run" class="primary" disabled>开始对账</button><button id="clear">清除</button></div>
-<p class="help">请使用同币种、同方向的带正负号金额。日期和金额必填，编号及备注选填。若借贷分成两列，请先转为一个带正负号的金额列。</p><p id="notice" role="status"></p></section>
-<section id="results" hidden><div class="bar"><h2>02　复核结果</h2><button id="download">导出全部结果 CSV</button></div>
-<div id="summary" class="summary"></div><p class="help">“编号匹配”是按规则对上的记录，不等于核销。“待确认”只有金额与日期证据，不会当作已匹配。</p>
-<div class="bar options"><label>筛选 <select id="filter"><option value="">全部</option></select></label><label>查找编号或备注 <input id="query" type="search" placeholder="例如 B-101"></label></div>
-<div class="table-wrap"><table><thead><tr><th scope="col">状态</th><th scope="col">左表 · 行 / 日期 / 金额 / 编号 / 备注</th><th scope="col">右表 · 行 / 日期 / 金额 / 编号 / 备注</th><th scope="col">理由</th></tr></thead><tbody id="detail"></tbody></table></div>
-<div class="bar"><button id="prev">上一页</button><span id="page" aria-live="polite"></span><button id="next">下一页</button></div></section>
-<footer>账合 v0.1.0 · 人工复核工具，不写回原始账簿。</footer></main></body></html>
+<header>
+  <div class="bar"><strong class="brand">账合 <span>LEDGERCHECK</span></strong><span class="offline">本地处理 · 不联网</span></div>
+  <h1>先找差异，再对账。</h1>
+  <p>比对银行流水和账簿，找出可能拆分或合并的收付款。CSV 文件只在当前浏览器内处理，本页不联网、不登录，也不保存历史。</p>
+</header>
+<section class="controls" aria-label="导入">
+  <div class="bar"><h2><small>01</small> 导入两份账</h2><button id="demo">载入演示数据</button></div>
+  <div class="columns">
+    <fieldset id="left"><legend>左表 · 银行流水</legend>
+      <label class="load">选择左表 CSV<input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values"></label>
+      <p class="file-note" aria-live="polite"></p><div class="mapping" hidden></div>
+    </fieldset>
+    <fieldset id="right"><legend>右表 · 公司账簿</legend>
+      <label class="load">选择右表 CSV<input type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values"></label>
+      <p class="file-note" aria-live="polite"></p><div class="mapping" hidden></div>
+    </fieldset>
+  </div>
+  <p class="help">选择同币种、同方向的带正负号金额。日期和金额必填；借贷分列时请先合并成一列。每份最多 10 MiB、30,000 条。</p>
+  <div class="bar options">
+    <label>日期窗口（±天） <input id="days" type="number" min="0" max="30" step="1" value="2"></label>
+    <label><input id="invert" type="checkbox"> 右表金额取反</label>
+    <label><input id="split" type="checkbox" checked> 查找拆分与合并</label>
+    <button id="run" class="primary" disabled>开始对账</button><button id="clear">清除全部</button>
+  </div>
+  <p id="notice" role="status"></p>
+</section>
+<div id="results" hidden>
+  <section aria-labelledby="reviewTitle">
+    <div class="bar"><h2 id="reviewTitle"><small>02</small> 复核工作台</h2><a href="#base">查看原始对账结果 ↓</a></div>
+    <p id="splitInfo"></p>
+    <p class="help">组合只从「仅左表」「仅右表」中查找。这里的建议引用原始结果，不能重复加总。采纳、排除仅记录人工判断，不代表核销或审批。</p>
+    <div class="bar toolbar">
+      <button id="saveReview" disabled>保存进度 JSON</button>
+      <label class="load">恢复进度 JSON<input id="loadReview" type="file" accept=".json,application/json" disabled></label>
+      <button id="downloadReview" class="primary">导出复核报告 CSV</button>
+    </div>
+    <p class="help">下次先导入同一对文件，保持列和选项一致，再恢复进度。JSON 明文包含备注，请妥善保管；文件一致不证明记录来源。报告包含全部原始结果和组合建议。</p>
+    <p id="reviewNotice" role="status"></p>
+    <div class="bar reviewHead">
+      <strong id="reviewCount" aria-live="polite"></strong>
+      <label>复核状态 <select id="reviewFilter"><option value="">全部建议</option><option value="pending">未处理</option><option value="accepted">已采纳</option><option value="rejected">已排除</option></select></label>
+    </div>
+    <div id="reviewList"></div>
+    <div class="bar pager" id="reviewPager" hidden><button id="reviewPrev">上一页建议</button><span id="reviewPage"></span><button id="reviewNext">下一页建议</button></div>
+  </section>
+  <section id="base" aria-labelledby="baseTitle">
+    <div class="bar"><h2 id="baseTitle"><small>03</small> 原始对账结果</h2><button id="download">导出原始结果 CSV</button></div>
+    <div id="summary" class="summary"></div>
+    <p class="help">「编号匹配」只表示符合规则。「待确认」仅有金额和日期证据。此表和原始 CSV 报告均不随复核选择变化。</p>
+    <div class="bar options"><label>筛选 <select id="filter"><option value="">全部</option></select></label><label>查找编号或备注 <input id="query" type="search" placeholder="例如 B-101"></label></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="对账明细，可横向滚动"><table>
+      <thead><tr><th scope="col">状态</th><th scope="col">左表 · 行 / 日期 / 金额 / 编号 / 备注</th><th scope="col">右表 · 行 / 日期 / 金额 / 编号 / 备注</th><th scope="col">理由</th></tr></thead>
+      <tbody id="detail"></tbody>
+    </table></div>
+    <div class="bar pager"><button id="prev">上一页</button><span id="page" aria-live="polite"></span><button id="next">下一页</button></div>
+  </section>
+</div>
+<footer>账合 v0.2.0 · 人工复核工具，不写回原始账簿。</footer>
+</main></body></html>

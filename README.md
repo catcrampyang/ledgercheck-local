@@ -1,6 +1,6 @@
 # 账合 · LedgerCheck Local
 
-**本地浏览器对账：用两份 CSV 找出漏记、差额和重复流水号。** 无安装、无账号、无服务器、零运行时依赖。结果给人复核，不会写回原单或替你核销。
+**离线对账与人工复核：用两份 CSV 找出漏记、差额、重复编号和合并结算线索。** 无安装、无账号、无服务器、零运行时依赖。结果给人复核，不会写回原单或替你核销。
 
 ![账合主要界面：合成的银行与账簿样例](docs/demo.png)
 
@@ -12,6 +12,12 @@
 4. 在页面按状态筛选或搜索编号。「导出全部结果 CSV」生成复核清单，保留两边原行号和匹配理由。
 
 源文件与结果留在本机。页面不使用网络请求、不保存历史；请把导出的报告像原始对账材料一样妥善保管。仓库中的 `samples/` 都是合成演示数据。
+
+## v0.2：拆并账和复核交接
+
+- **一笔对多笔**：打开拆并账候选开关，支持一对二、一对三，以及反过来的二对一、三对一。演示中的 960.00 正好由 360.00 和 600.00 组成。仅在基础结果两边独有的记录中找线索，要求同收支方向、日期在窗口内、总额精确相等；抢同一笔记录的候选不会给成可确认项。不存在共同凭证证据的组合仍需比对原单。
+- **保留人工判断**：可确认或排除候选并加备注，不更改基础对账状态、不核销、不写回原 CSV。需要交接时导出复核记录 JSON。接手人先用同样的两张表、列映射及设置重新运行，再导入 JSON；不同输入不能套用旧判断。JSON 不包含原始交易行但会带人工备注，请勿在备注里添加隐私信息。内容指纹只验证对应关系，不是电子签名。
+- **复核报告 CSV**：将规则结果、候选组、原行号及人工结论放在同一文件，不会把候选金额混进基础结果的汇总。拆并区重复引用基础结果中的源记录，按表汇总时不要把两个区块相加。报告包含交易信息，请按对账材料保管。
 
 ## 匹配规则
 
@@ -28,10 +34,10 @@
 
 ## 支持范围
 
-- 文件上限：每份 30,000 条，且不超过 10 MiB；支持 UTF-8（含 BOM）、GB18030；常见逗号、分号或制表符分隔。
-- 日期：YYYY-MM-DD、YYYY/MM/DD、YYYY年M月D日。不支持未转好的 Excel 序列日期。
+- 文件上限：每份 30,000 条、每行 256 列，文件不超过 10 MiB；支持 UTF-8（含 BOM）、GB18030；常见逗号、分号或制表符分隔。
+- 日期：YYYY-MM-DD、YYYY/MM/DD、YYYYMMDD、YYYY年M月D日；兼容这些格式附带无时区的时分秒，仅按表里的日期核对。Excel 序列日期须先转为文字。
 - 金额：数字、千分位、前置正负号或负数括号，最多两位小数；必须在同币种、同收支方向下比较。借贷分列需先合并成有符号金额。
-- v0.1 只做一对一规则，不做币种转换、分批到账/合并付款、银行票据识别或模糊摘要匹配。请以人工复核为准。
+- 不做多对多、跨币种换算、近似金额、手工核销或银行票据识别。候选扫描有上限；如果达到上限，不会用不完整的结果误判唯一候选。
 - 报告的非信任文本会进行表格公式保护。Excel 导入编号时请将其设为文本列，避免抹去前导零。
 
 ## 开发与贡献
@@ -44,4 +50,4 @@ node --test tests/*.test.js
 
 ---
 
-**English.** LedgerCheck Local reconciles two signed-amount CSV exports without uploading or storing them. Open `index.html`, load the synthetic demo, or map your date/amount/reference/memo columns. Exact reference matches are separated from ambiguous or date/amount-only suggestions. Export a review report with source line numbers. The UI is currently Simplified Chinese.
+**English.** LedgerCheck Local reconciles two signed-amount CSV exports without uploading or storing them. Open `index.html`, load the synthetic demo, or map your date/amount/reference/memo columns. Exact reference matches are separated from ambiguous or date/amount-only suggestions. Optionally suggest exact, non-overlapping 1-to-2/3 reconciliations for human review. Export review decisions to a source-bound JSON checkpoint, or a report CSV with source line numbers. The UI is currently Simplified Chinese.
